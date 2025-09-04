@@ -1,0 +1,2111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Bourse Simulator - App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Bourse Simulator">
+    
+    <!-- App Icons -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📈</text></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23000'/><text x='50%' y='50%' text-anchor='middle' dy='.35em' font-size='50' fill='white'>📈</text></svg>">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+        
+        * {
+            box-sizing: border-box;
+        }
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            -khtml-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            overscroll-behavior: none;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%);
+        }
+        
+        .mono-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .trading-grid {
+            background-image: 
+                linear-gradient(rgba(59, 130, 246, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(59, 130, 246, 0.1) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .price-flash-up {
+            animation: flashUp 0.8s ease-out;
+        }
+        
+        .price-flash-down {
+            animation: flashDown 0.8s ease-out;
+        }
+        
+        @keyframes flashUp {
+            0% { 
+                background: linear-gradient(135deg, rgba(34, 197, 94, 0.3), rgba(16, 185, 129, 0.6));
+                transform: scale(1.02); 
+                box-shadow: 0 0 40px rgba(34, 197, 94, 0.4), inset 0 0 20px rgba(34, 197, 94, 0.2);
+            }
+            50% { 
+                background: linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(16, 185, 129, 0.4));
+                transform: scale(1.01); 
+            }
+            100% { 
+                background: transparent; 
+                transform: scale(1); 
+                box-shadow: none;
+            }
+        }
+        
+        @keyframes flashDown {
+            0% { 
+                background: linear-gradient(135deg, rgba(239, 68, 68, 0.3), rgba(220, 38, 38, 0.6));
+                transform: scale(1.02); 
+                box-shadow: 0 0 40px rgba(239, 68, 68, 0.4), inset 0 0 20px rgba(239, 68, 68, 0.2);
+            }
+            50% { 
+                background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(220, 38, 38, 0.4));
+                transform: scale(1.01); 
+            }
+            100% { 
+                background: transparent; 
+                transform: scale(1); 
+                box-shadow: none;
+            }
+        }
+        
+        .chart-line {
+            stroke-width: 3;
+            fill: none;
+            filter: drop-shadow(0 0 8px currentColor);
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        
+        .chart-area {
+            fill-opacity: 0.1;
+        }
+        
+        .grid-line {
+            stroke: rgba(148, 163, 184, 0.2);
+            stroke-width: 1;
+        }
+        
+        .grid-line-major {
+            stroke: rgba(148, 163, 184, 0.4);
+            stroke-width: 1.5;
+        }
+        
+        .price-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 500;
+            fill: #94a3b8;
+        }
+        
+        .price-label-current {
+            font-weight: 700;
+            fill: #3b82f6;
+        }
+        
+        .button-glow {
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.4);
+            animation: pulseGreen 2s infinite;
+        }
+        
+        .button-glow-red {
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+            animation: pulseRed 2s infinite;
+        }
+        
+        @keyframes pulseGreen {
+            0%, 100% { box-shadow: 0 0 20px rgba(34, 197, 94, 0.4); }
+            50% { box-shadow: 0 0 30px rgba(34, 197, 94, 0.7); }
+        }
+        
+        @keyframes pulseRed {
+            0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.4); }
+            50% { box-shadow: 0 0 30px rgba(239, 68, 68, 0.7); }
+        }
+        
+        .trading-card {
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.8));
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        
+        .volume-bars {
+            background: linear-gradient(to top, 
+                rgba(59, 130, 246, 0.8) 0%, 
+                rgba(59, 130, 246, 0.4) 50%, 
+                rgba(59, 130, 246, 0.1) 100%);
+        }
+        
+        .candlestick {
+            stroke-width: 2;
+        }
+        
+        .crosshair-line {
+            stroke: rgba(59, 130, 246, 0.6);
+            stroke-width: 1;
+            stroke-dasharray: 2,2;
+            pointer-events: none;
+        }
+        
+        .market-depth {
+            background: linear-gradient(90deg, 
+                rgba(34, 197, 94, 0.1) 0%, 
+                transparent 50%, 
+                rgba(239, 68, 68, 0.1) 100%);
+        }
+        
+        #currentPrice {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            text-shadow: 0 0 20px currentColor;
+        }
+        
+        .ticker-tape {
+            background: linear-gradient(90deg, 
+                rgba(15, 23, 42, 0.95) 0%, 
+                rgba(30, 41, 59, 0.9) 50%, 
+                rgba(15, 23, 42, 0.95) 100%);
+            border-bottom: 2px solid rgba(59, 130, 246, 0.3);
+        }
+        
+        .professional-button {
+            background: linear-gradient(135deg, #1e40af, #3b82f6);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            transition: all 0.3s ease;
+        }
+        
+        .professional-button:hover {
+            background: linear-gradient(135deg, #1d4ed8, #2563eb);
+            box-shadow: 0 10px 25px rgba(59, 130, 246, 0.3);
+            transform: translateY(-1px);
+        }
+        
+        .professional-button:active {
+            transform: translateY(0);
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.2);
+        }
+    </style>
+</head>
+<body class="text-white overflow-hidden">
+
+    <!-- Login Screen -->
+    <div id="loginScreen" class="fixed inset-0 bg-gradient-to-br from-slate-900 via-blue-900 to-slate-800 z-[9999] flex items-center justify-center">
+        <div class="trading-card rounded-2xl p-8 w-full max-w-md mx-4 shadow-2xl">
+            <!-- Logo -->
+            <div class="text-center mb-8">
+                <div class="text-6xl mb-4">📈</div>
+                <h1 class="text-2xl font-bold text-white mb-2">Bourse Simulator</h1>
+                <p class="text-slate-400 text-sm">Plateforme de Trading Professionnelle</p>
+            </div>
+            
+            <!-- Login Form -->
+            <form onsubmit="checkPassword(event)" class="space-y-6">
+                <div>
+                    <label for="password" class="block text-sm font-medium text-slate-300 mb-2">
+                        🔐 Code d'Accès Sécurisé
+                    </label>
+                    <input 
+                        type="password" 
+                        id="password" 
+                        name="password"
+                        class="w-full px-4 py-3 bg-slate-800/50 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 backdrop-blur-sm"
+                        placeholder="Entrez votre code d'accès..."
+                        required
+                        autocomplete="current-password"
+                    >
+                </div>
+                
+                <button 
+                    type="submit" 
+                    class="w-full professional-button text-white font-bold py-3 px-4 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 shadow-lg"
+                >
+                    🚀 Accéder à la Plateforme
+                </button>
+            </form>
+            
+            <!-- Error Message -->
+            <div id="loginError" class="mt-4 p-3 bg-red-600/20 border border-red-500/50 rounded-lg text-red-300 text-sm text-center hidden backdrop-blur-sm">
+                ❌ Code d'accès incorrect. Veuillez réessayer.
+            </div>
+            
+            <!-- Attempts Counter -->
+            <div id="attemptsCounter" class="mt-4 text-center text-slate-400 text-xs hidden">
+                Tentatives restantes: <span id="remainingAttempts">3</span>
+            </div>
+            
+            <!-- Footer -->
+            <div class="mt-8 text-center text-slate-500 text-xs">
+                <p>🔒 Système de Trading Sécurisé</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Application Container (hidden until login) -->
+    <div id="mainApp" class="hidden">
+        <!-- Professional Trading Header -->
+        <div class="fixed top-0 left-0 right-0 z-50 ticker-tape backdrop-blur-lg">
+            <!-- Market Status Bar -->
+            <div class="flex justify-between items-center px-4 py-2 text-xs border-b border-slate-700/50">
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-1">
+                        <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                        <span class="text-green-400 font-medium">MARCHÉ OUVERT</span>
+                    </div>
+                    <div class="text-slate-400">|</div>
+                    <div class="text-slate-300" id="marketTime">15:42:33 GMT+1</div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-slate-400">Volume: <span class="text-white mono-font">2.4M</span></div>
+                    <div class="text-slate-400">Session: <span class="text-blue-400" id="sessionId">TRD-2024</span></div>
+                </div>
+            </div>
+            
+            <!-- Main Trading Panel -->
+            <div class="flex justify-between items-center p-4">
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <div class="text-2xl">📊</div>
+                        <div>
+                            <div class="text-lg font-bold">ILYAS CORP</div>
+                            <div class="text-xs text-slate-400">ILY • Casablanca Stock Exchange</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex gap-2">
+                    <button onclick="saveToHistory()" 
+                            class="professional-button text-white font-medium py-2 px-3 rounded-lg text-xs transition-all duration-200 active:scale-95">
+                        💾 Sauvegarder
+                    </button>
+                    <button onclick="showSaveHistory()" 
+                            class="professional-button text-white font-medium py-2 px-3 rounded-lg text-xs transition-all duration-200 active:scale-95">
+                        📋 Historique
+                    </button>
+                    <button onclick="resetData()" 
+                            class="bg-slate-700 hover:bg-slate-600 text-white font-medium py-2 px-3 rounded-lg text-xs transition-all duration-200 active:scale-95">
+                        🔄 Reset
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Price Display Panel -->
+            <div class="px-4 pb-4">
+                <div id="priceContainer" class="trading-card rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center space-x-4">
+                            <div class="text-4xl font-bold mono-font" id="currentPrice">200.00 DH</div>
+                            <div class="text-2xl" id="trendArrow">📊</div>
+                            <div class="flex flex-col">
+                                <div class="text-lg mono-font" id="priceChange">+0.00 DH (0.00%)</div>
+                                <div class="text-xs text-slate-400">Depuis ouverture</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Market Stats -->
+                        <div class="grid grid-cols-3 gap-4 text-center text-xs">
+                            <div class="trading-card rounded-lg p-2">
+                                <div class="text-slate-400">HAUT</div>
+                                <div class="text-green-400 font-bold mono-font" id="dayHigh">200.00 DH</div>
+                            </div>
+                            <div class="trading-card rounded-lg p-2">
+                                <div class="text-slate-400">BAS</div>
+                                <div class="text-red-400 font-bold mono-font" id="dayLow">200.00 DH</div>
+                            </div>
+                            <div class="trading-card rounded-lg p-2">
+                                <div class="text-slate-400">TRADES</div>
+                                <div class="text-blue-400 font-bold mono-font" id="moveCount">0</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Professional Trading Controls -->
+                    <div class="flex flex-wrap gap-2 justify-center">
+                        <button onclick="movePrice('up', 100)" 
+                                class="bg-gradient-to-r from-green-800 to-green-700 hover:from-green-900 hover:to-green-800 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all duration-200 active:scale-95 button-glow">
+                            🚀 +100 DH
+                        </button>
+                        <button onclick="movePrice('up', 10)" 
+                                class="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all duration-200 active:scale-95">
+                            📈 +10 DH
+                        </button>
+                        <button onclick="movePrice('up', 5)" 
+                                class="bg-gradient-to-r from-green-500 to-green-400 hover:from-green-600 hover:to-green-500 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all duration-200 active:scale-95">
+                            ⬆️ +5 DH
+                        </button>
+                        <button onclick="movePrice('up')" 
+                                class="bg-gradient-to-r from-green-400 to-green-300 hover:from-green-500 hover:to-green-400 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all duration-200 active:scale-95">
+                            + 1 DH
+                        </button>
+                        <button onclick="movePrice('down')" 
+                                class="bg-gradient-to-r from-red-400 to-red-300 hover:from-red-500 hover:to-red-400 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all duration-200 active:scale-95">
+                            - 1 DH
+                        </button>
+                        <button onclick="movePrice('down', 5)" 
+                                class="bg-gradient-to-r from-red-500 to-red-400 hover:from-red-600 hover:to-red-500 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all duration-200 active:scale-95">
+                            ⬇️ -5 DH
+                        </button>
+                        <button onclick="movePrice('down', 10)" 
+                                class="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all duration-200 active:scale-95">
+                            📉 -10 DH
+                        </button>
+                        <button onclick="movePrice('down', 100)" 
+                                class="bg-gradient-to-r from-red-800 to-red-700 hover:from-red-900 hover:to-red-800 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all duration-200 active:scale-95 button-glow-red">
+                            💥 -100 DH
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Professional Trading Chart -->
+        <div class="pt-64 pb-8 h-screen">
+            <div class="h-full trading-card mx-4 rounded-xl overflow-hidden">
+                <!-- Chart Header -->
+                <div class="flex justify-between items-center p-4 border-b border-slate-700/50">
+                    <div class="flex items-center space-x-4">
+                        <h3 class="text-lg font-bold">ILYAS CORP (ILY)</h3>
+                        <div class="flex space-x-2">
+                            <button class="px-3 py-1 bg-blue-600 text-white rounded text-xs">1J</button>
+                            <button class="px-3 py-1 bg-slate-700 text-slate-300 rounded text-xs">5J</button>
+                            <button class="px-3 py-1 bg-slate-700 text-slate-300 rounded text-xs">1M</button>
+                            <button class="px-3 py-1 bg-slate-700 text-slate-300 rounded text-xs">3M</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-4 text-sm">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-3 h-3 bg-blue-500 rounded"></div>
+                            <span class="text-slate-400">Prix</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <div class="w-3 h-3 bg-slate-600 rounded"></div>
+                            <span class="text-slate-400">Volume</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Professional Chart Area -->
+                <div class="relative h-full trading-grid">
+                    <svg width="100%" height="100%" viewBox="0 0 1200 600" id="mainChart" class="w-full h-full">
+                        <!-- Professional Grid -->
+                        <defs>
+                            <!-- Enhanced Gradients -->
+                            <linearGradient id="priceGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" style="stop-color:#3b82f6;stop-opacity:0.4" />
+                                <stop offset="50%" style="stop-color:#3b82f6;stop-opacity:0.2" />
+                                <stop offset="100%" style="stop-color:#3b82f6;stop-opacity:0.05" />
+                            </linearGradient>
+                            <linearGradient id="greenGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" style="stop-color:#22c55e;stop-opacity:0.5" />
+                                <stop offset="50%" style="stop-color:#22c55e;stop-opacity:0.3" />
+                                <stop offset="100%" style="stop-color:#22c55e;stop-opacity:0.05" />
+                            </linearGradient>
+                            <linearGradient id="redGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" style="stop-color:#ef4444;stop-opacity:0.5" />
+                                <stop offset="50%" style="stop-color:#ef4444;stop-opacity:0.3" />
+                                <stop offset="100%" style="stop-color:#ef4444;stop-opacity:0.05" />
+                            </linearGradient>
+                            
+                            <!-- Professional Grid Pattern -->
+                            <pattern id="professionalGrid" width="40" height="30" patternUnits="userSpaceOnUse">
+                                <path d="M 40 0 L 0 0 0 30" fill="none" stroke="rgba(148, 163, 184, 0.1)" stroke-width="1"/>
+                            </pattern>
+                            
+                            <!-- Crosshair Filter -->
+                            <filter id="glow">
+                                <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                                <feMerge> 
+                                    <feMergeNode in="coloredBlur"/>
+                                    <feMergeNode in="SourceGraphic"/>
+                                </feMerge>
+                            </filter>
+                        </defs>
+                        
+                        <!-- Professional Background -->
+                        <rect width="100%" height="100%" fill="url(#professionalGrid)" />
+                        
+                        <!-- Major Grid Lines -->
+                        <g id="majorGridLines"></g>
+                        
+                        <!-- Price Level Lines -->
+                        <g id="priceLevels"></g>
+                        
+                        <!-- Volume Bars (Background) -->
+                        <g id="volumeBars"></g>
+                        
+                        <!-- Chart Fill Area -->
+                        <path id="chartFill" fill="url(#priceGradient)" d="M0,300 L1200,300 L1200,600 L0,600 Z" />
+                        
+                        <!-- Main Price Line -->
+                        <path id="chartLine" class="chart-line" stroke="#3b82f6" d="M0,300 L1200,300" filter="url(#glow)" />
+                        
+                        <!-- Support/Resistance Lines -->
+                        <g id="supportResistance"></g>
+                        
+                        <!-- Price Labels -->
+                        <g id="priceLabels"></g>
+                        
+                        <!-- Time Labels -->
+                        <g id="timeLabels"></g>
+                        
+                        <!-- Crosshair -->
+                        <line id="crosshairV" class="crosshair-line" x1="0" y1="0" x2="0" y2="600" opacity="0"/>
+                        <line id="crosshairH" class="crosshair-line" x1="0" y1="0" x2="1200" y2="0" opacity="0"/>
+                        
+                        <!-- Current Price Indicator -->
+                        <circle id="currentPricePoint" cx="1200" cy="300" r="8" fill="#3b82f6" stroke="#fff" stroke-width="3" filter="url(#glow)">
+                            <animate attributeName="r" values="8;12;8" dur="2s" repeatCount="indefinite"/>
+                        </circle>
+                        
+                        <!-- Current Price Line -->
+                        <line id="currentPriceLine" x1="0" y1="300" x2="1200" y2="300" stroke="#3b82f6" stroke-width="2" stroke-dasharray="8,4" opacity="0.7"/>
+                        
+                        <!-- Price Label Box -->
+                        <g id="currentPriceLabel">
+                            <rect x="1150" y="285" width="50" height="30" fill="#3b82f6" rx="4" opacity="0.9"/>
+                            <text x="1175" y="305" class="price-label-current" text-anchor="middle">200.00</text>
+                        </g>
+                    </svg>
+                    
+                    <!-- Professional Price Tooltip -->
+                    <div id="priceTooltip" class="fixed trading-card text-white px-3 py-2 rounded-lg text-sm pointer-events-none opacity-0 transition-opacity duration-200 z-40 border border-blue-500/30">
+                        <div class="font-bold mono-font">200.00 DH</div>
+                        <div class="text-xs text-slate-400">15:42:33</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- End Main App Container -->
+
+    <!-- Save History Modal -->
+    <div id="saveHistoryModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="trading-card rounded-xl w-full max-w-2xl max-h-[80vh] overflow-hidden">
+                <!-- Modal Header -->
+                <div class="flex justify-between items-center p-4 border-b border-slate-700/50">
+                    <h2 class="text-xl font-bold text-white">📋 Historique des Sessions</h2>
+                    <button onclick="closeSaveHistory()" class="text-slate-400 hover:text-white text-2xl">×</button>
+                </div>
+                
+                <!-- Modal Content -->
+                <div class="p-4 overflow-y-auto max-h-96">
+                    <div id="saveHistoryList" class="space-y-3">
+                        <!-- Save history items will be inserted here -->
+                    </div>
+                    
+                    <div id="noSavesMessage" class="text-center text-slate-400 py-8 hidden">
+                        <div class="text-4xl mb-2">📊</div>
+                        <p>Aucune session sauvegardée</p>
+                        <p class="text-sm mt-2">Cliquez sur "💾 Sauvegarder" pour créer votre première session</p>
+                    </div>
+                </div>
+                
+                <!-- Modal Footer -->
+                <div class="p-4 border-t border-slate-700/50 flex justify-between">
+                    <button onclick="clearAllSaves()" 
+                            class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all duration-200">
+                        🗑️ Tout Supprimer
+                    </button>
+                    <button onclick="closeSaveHistory()" 
+                            class="professional-button text-white font-bold py-2 px-4 rounded-lg text-sm transition-all duration-200">
+                        Fermer
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Login System Variables
+        const CORRECT_PASSWORD = 'ilyas@2014';
+        let loginAttempts = 0;
+        const MAX_ATTEMPTS = 3;
+        let isLoggedIn = false;
+
+        // Check if user is already logged in (session storage)
+        function checkLoginStatus() {
+            const loginStatus = sessionStorage.getItem('bourseSimulatorLogin');
+            const loginTime = sessionStorage.getItem('bourseSimulatorLoginTime');
+            
+            // Check if login is valid and not expired (24 hours)
+            if (loginStatus === 'true' && loginTime) {
+                const currentTime = Date.now();
+                const loginTimestamp = parseInt(loginTime);
+                const twentyFourHours = 24 * 60 * 60 * 1000;
+                
+                if (currentTime - loginTimestamp < twentyFourHours) {
+                    isLoggedIn = true;
+                    hideLoginScreen();
+                    return true;
+                }
+            }
+            
+            // Show login screen if not logged in or session expired
+            showLoginScreen();
+            return false;
+        }
+
+        // Show login screen and hide main app
+        function showLoginScreen() {
+            document.getElementById('loginScreen').style.display = 'flex';
+            document.getElementById('mainApp').classList.add('hidden');
+            document.getElementById('password').focus();
+        }
+
+        // Hide login screen and show main app
+        function hideLoginScreen() {
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('mainApp').classList.remove('hidden');
+        }
+
+        // Check password function
+        function checkPassword(event) {
+            event.preventDefault();
+            
+            const passwordInput = document.getElementById('password');
+            const enteredPassword = passwordInput.value;
+            const errorDiv = document.getElementById('loginError');
+            const attemptsDiv = document.getElementById('attemptsCounter');
+            const remainingSpan = document.getElementById('remainingAttempts');
+            
+            if (enteredPassword === CORRECT_PASSWORD) {
+                // Correct password
+                isLoggedIn = true;
+                
+                // Save login status to session storage
+                sessionStorage.setItem('bourseSimulatorLogin', 'true');
+                sessionStorage.setItem('bourseSimulatorLoginTime', Date.now().toString());
+                
+                // Hide login screen with animation
+                const loginScreen = document.getElementById('loginScreen');
+                loginScreen.style.opacity = '0';
+                loginScreen.style.transform = 'scale(0.95)';
+                
+                setTimeout(() => {
+                    hideLoginScreen();
+                    showWelcomeMessage();
+                }, 300);
+                
+                // Reset attempts
+                loginAttempts = 0;
+                
+            } else {
+                // Wrong password
+                loginAttempts++;
+                const remainingAttempts = MAX_ATTEMPTS - loginAttempts;
+                
+                // Show error message
+                errorDiv.classList.remove('hidden');
+                errorDiv.style.animation = 'shake 0.5s ease-in-out';
+                
+                // Update attempts counter
+                if (remainingAttempts > 0) {
+                    attemptsDiv.classList.remove('hidden');
+                    remainingSpan.textContent = remainingAttempts;
+                    
+                    // Change error message based on attempts
+                    if (remainingAttempts === 1) {
+                        errorDiv.innerHTML = '⚠️ Dernière tentative ! Code d\'accès incorrect.';
+                        errorDiv.className = errorDiv.className.replace('bg-red-600/20 border-red-500/50 text-red-300', 'bg-orange-600/20 border-orange-500/50 text-orange-300');
+                    }
+                } else {
+                    // Max attempts reached
+                    errorDiv.innerHTML = '🚫 Trop de tentatives. Accès bloqué temporairement.';
+                    errorDiv.className = errorDiv.className.replace('bg-red-600/20 border-red-500/50 text-red-300', 'bg-red-800/30 border-red-600/70 text-red-200');
+                    
+                    // Disable form
+                    passwordInput.disabled = true;
+                    document.querySelector('button[type="submit"]').disabled = true;
+                    document.querySelector('button[type="submit"]').innerHTML = '🔒 Accès Bloqué';
+                    document.querySelector('button[type="submit"]').className = document.querySelector('button[type="submit"]').className.replace('professional-button', 'bg-gray-600 cursor-not-allowed');
+                    
+                    // Reset after 30 seconds
+                    setTimeout(() => {
+                        resetLoginForm();
+                    }, 30000);
+                }
+                
+                // Clear password field
+                passwordInput.value = '';
+                passwordInput.focus();
+                
+                // Remove shake animation
+                setTimeout(() => {
+                    errorDiv.style.animation = '';
+                }, 500);
+            }
+        }
+
+        // Reset login form
+        function resetLoginForm() {
+            loginAttempts = 0;
+            const passwordInput = document.getElementById('password');
+            const errorDiv = document.getElementById('loginError');
+            const attemptsDiv = document.getElementById('attemptsCounter');
+            const submitBtn = document.querySelector('button[type="submit"]');
+            
+            // Re-enable form
+            passwordInput.disabled = false;
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '🚀 Accéder à la Plateforme';
+            submitBtn.className = 'w-full professional-button text-white font-bold py-3 px-4 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 shadow-lg';
+            
+            // Hide error messages
+            errorDiv.classList.add('hidden');
+            attemptsDiv.classList.add('hidden');
+            
+            // Reset error styling
+            errorDiv.className = 'mt-4 p-3 bg-red-600/20 border border-red-500/50 rounded-lg text-red-300 text-sm text-center hidden backdrop-blur-sm';
+            errorDiv.innerHTML = '❌ Code d\'accès incorrect. Veuillez réessayer.';
+            
+            passwordInput.focus();
+        }
+
+        // Show welcome message after successful login
+        function showWelcomeMessage() {
+            const welcome = document.createElement('div');
+            welcome.innerHTML = '🎉 Connexion réussie ! Bienvenue sur la plateforme de trading !';
+            welcome.className = 'fixed top-20 left-1/2 transform -translate-x-1/2 trading-card text-white px-6 py-3 rounded-lg text-sm z-50 opacity-0 transition-all duration-300 shadow-lg border border-green-500/30';
+            document.body.appendChild(welcome);
+            
+            // Animate in
+            setTimeout(() => {
+                welcome.style.opacity = '1';
+                welcome.style.transform = 'translate(-50%, 0)';
+            }, 100);
+            
+            // Animate out and remove
+            setTimeout(() => {
+                welcome.style.opacity = '0';
+                welcome.style.transform = 'translate(-50%, -20px)';
+                setTimeout(() => {
+                    if (document.body.contains(welcome)) {
+                        document.body.removeChild(welcome);
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        // Logout function (optional - can be called from console or added as button)
+        function logout() {
+            sessionStorage.removeItem('bourseSimulatorLogin');
+            sessionStorage.removeItem('bourseSimulatorLoginTime');
+            isLoggedIn = false;
+            location.reload();
+        }
+
+        // Add shake animation CSS
+        const shakeStyle = document.createElement('style');
+        shakeStyle.textContent = `
+            @keyframes shake {
+                0%, 100% { transform: translateX(0); }
+                25% { transform: translateX(-5px); }
+                75% { transform: translateX(5px); }
+            }
+        `;
+        document.head.appendChild(shakeStyle);
+
+        // Trading System Variables - Starting at 200 DH
+        let currentPrice = 200.00;
+        let initialPrice = 200.00;
+        let dayHigh = 200.00;
+        let dayLow = 200.00;
+        let priceHistory = [];
+        let moveCount = 0;
+        let chartWidth = 1200;
+        let chartHeight = 600;
+        let maxPoints = 100;
+
+        // Ultra-persistent data loading with multiple fallback methods
+        function loadSavedData() {
+            const loadMethods = [
+                // Method 1: Primary localStorage
+                () => localStorage.getItem('bourseSimulator'),
+                
+                // Method 2: Backup localStorage keys
+                () => localStorage.getItem('bourseSimulator_backup1'),
+                () => localStorage.getItem('bourseSimulator_backup2'),
+                
+                // Method 3: SessionStorage
+                () => sessionStorage.getItem('bourseSimulator'),
+                () => sessionStorage.getItem('bourseSimulator_emergency'),
+                
+                // Method 4: Cookies
+                () => getCookie('bourseSimulator'),
+                () => getCookie('bourseSimulator_backup'),
+                
+                // Method 5: URL Hash backup
+                () => localStorage.getItem('bourseSimulator_urlBackup'),
+                
+                // Method 6: Emergency backups
+                () => localStorage.getItem('bourseSimulator_emergency_0'),
+                () => localStorage.getItem('bourseSimulator_emergency_1'),
+                () => localStorage.getItem('bourseSimulator_emergency_2'),
+                () => localStorage.getItem('bourseSimulator_emergency_3'),
+                () => localStorage.getItem('bourseSimulator_emergency_4'),
+                
+                // Method 7: Last resort
+                () => sessionStorage.getItem('bourseSimulator_lastResort')
+            ];
+            
+            let loadedData = null;
+            let loadMethod = 'aucune';
+            
+            // Try each loading method until one works
+            for (let i = 0; i < loadMethods.length; i++) {
+                try {
+                    const savedData = loadMethods[i]();
+                    if (savedData) {
+                        let data;
+                        
+                        // Handle compressed URL backup data
+                        if (i === 7) { // URL Hash backup
+                            try {
+                                const decompressed = JSON.parse(atob(savedData));
+                                data = {
+                                    currentPrice: decompressed.p,
+                                    moveCount: decompressed.m,
+                                    dayHigh: decompressed.h,
+                                    dayLow: decompressed.l,
+                                    initialPrice: 200.00,
+                                    priceHistory: []
+                                };
+                            } catch (e) {
+                                continue;
+                            }
+                        } else {
+                            data = JSON.parse(savedData);
+                        }
+                        
+                        // Validate data integrity with checksum if available
+                        if (data && typeof data.currentPrice === 'number') {
+                            // Verify checksum if present
+                            if (data.checksum) {
+                                const expectedChecksum = generateChecksumForData(data);
+                                if (data.checksum !== expectedChecksum) {
+                                    console.log(`⚠️ Checksum mismatch for method ${i}, trying next...`);
+                                    continue;
+                                }
+                            }
+                            
+                            loadedData = data;
+                            loadMethod = `Méthode ${i + 1}`;
+                            break;
+                        }
+                    }
+                } catch (e) {
+                    console.log(`Méthode ${i + 1} échouée:`, e.message);
+                    continue;
+                }
+            }
+            
+            // Try IndexedDB as additional fallback
+            if (!loadedData) {
+                loadFromIndexedDB().then(data => {
+                    if (data) {
+                        applyLoadedData(data);
+                        console.log('✅ Données récupérées depuis IndexedDB');
+                    }
+                });
+            }
+            
+            // Try WebSQL as final fallback
+            if (!loadedData) {
+                loadFromWebSQL((data) => {
+                    if (data) {
+                        applyLoadedData(data);
+                        console.log('✅ Données récupérées depuis WebSQL');
+                    }
+                });
+            }
+            
+            if (loadedData) {
+                applyLoadedData(loadedData);
+                console.log('✅ Données chargées avec succès:', {
+                    prix: currentPrice.toFixed(2) + ' DH',
+                    mouvements: moveCount,
+                    historique: priceHistory.length + ' points',
+                    source: loadMethod
+                });
+                return true;
+            }
+            
+            // Fallback to default data
+            console.log('🆕 Aucune sauvegarde trouvée, nouvelle session créée');
+            initializeDefaultData();
+            return false;
+        }
+
+        // Generate checksum for existing data (for verification)
+        function generateChecksumForData(data) {
+            const checkData = `${data.currentPrice}_${data.moveCount}_${data.dayHigh}_${data.dayLow}`;
+            let hash = 0;
+            for (let i = 0; i < checkData.length; i++) {
+                const char = checkData.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash;
+            }
+            return hash.toString();
+        }
+
+        // Apply loaded data to current session
+        function applyLoadedData(data) {
+            currentPrice = data.currentPrice;
+            initialPrice = data.initialPrice || 200.00;
+            dayHigh = data.dayHigh || currentPrice;
+            dayLow = data.dayLow || currentPrice;
+            moveCount = data.moveCount || 0;
+            priceHistory = data.priceHistory || [];
+            
+            // Reconstruct history if corrupted or empty
+            if (!Array.isArray(priceHistory) || priceHistory.length === 0) {
+                reconstructHistory();
+            } else {
+                // Validate and clean history data
+                priceHistory = priceHistory.filter(point => 
+                    point && typeof point.price === 'number' && typeof point.y === 'number'
+                );
+                if (priceHistory.length === 0) {
+                    reconstructHistory();
+                }
+            }
+        }
+
+        // Load from IndexedDB
+        function loadFromIndexedDB() {
+            return new Promise((resolve) => {
+                try {
+                    const request = indexedDB.open('BourseSimulator', 1);
+                    
+                    request.onsuccess = function(e) {
+                        const db = e.target.result;
+                        const transaction = db.transaction(['gameData'], 'readonly');
+                        const store = transaction.objectStore('gameData');
+                        const getRequest = store.get('currentGame');
+                        
+                        getRequest.onsuccess = function() {
+                            if (getRequest.result && getRequest.result.data) {
+                                resolve(getRequest.result.data);
+                            } else {
+                                resolve(null);
+                            }
+                        };
+                        
+                        getRequest.onerror = () => resolve(null);
+                    };
+                    
+                    request.onerror = () => resolve(null);
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+        }
+
+        // Load from WebSQL
+        function loadFromWebSQL(callback) {
+            try {
+                if (window.openDatabase) {
+                    const db = openDatabase('BourseSimulator', '1.0', 'Bourse Simulator Data', 2 * 1024 * 1024);
+                    db.transaction(function(tx) {
+                        tx.executeSql('SELECT * FROM gamedata WHERE id = ?', [1], function(tx, results) {
+                            if (results.rows.length > 0) {
+                                const data = JSON.parse(results.rows.item(0).data);
+                                callback(data);
+                            } else {
+                                callback(null);
+                            }
+                        }, function() {
+                            callback(null);
+                        });
+                    });
+                } else {
+                    callback(null);
+                }
+            } catch (e) {
+                callback(null);
+            }
+        }
+
+        // Reconstruct price history from current state
+        function reconstructHistory() {
+            priceHistory = [];
+            for (let i = 0; i < maxPoints; i++) {
+                priceHistory.push({
+                    price: currentPrice,
+                    y: priceToY(currentPrice),
+                    time: Date.now() - (maxPoints - i) * 1000
+                });
+            }
+        }
+
+        // Initialize default data - Starting at 200 DH
+        function initializeDefaultData() {
+            for (let i = 0; i < maxPoints; i++) {
+                priceHistory.push({
+                    price: 200.00,
+                    y: 300,
+                    time: Date.now() - (maxPoints - i) * 1000
+                });
+            }
+        }
+
+        // Ultra-persistent save system with multiple redundant storage methods
+        function saveData() {
+            const dataToSave = {
+                currentPrice: currentPrice,
+                initialPrice: initialPrice,
+                dayHigh: dayHigh,
+                dayLow: dayLow,
+                moveCount: moveCount,
+                priceHistory: priceHistory.slice(-maxPoints), // Keep only recent history
+                lastSaved: Date.now(),
+                version: '3.0',
+                sessionId: getSessionId(),
+                checksum: generateChecksum()
+            };
+            
+            const dataString = JSON.stringify(dataToSave);
+            let saveCount = 0;
+            
+            try {
+                // 1. Primary storage: localStorage (survit à la fermeture du navigateur)
+                localStorage.setItem('bourseSimulator', dataString);
+                localStorage.setItem('bourseSimulator_backup1', dataString);
+                localStorage.setItem('bourseSimulator_backup2', dataString);
+                saveCount += 3;
+                
+                // 2. Secondary storage: sessionStorage (pour la session actuelle)
+                sessionStorage.setItem('bourseSimulator', dataString);
+                sessionStorage.setItem('bourseSimulator_emergency', dataString);
+                saveCount += 2;
+                
+                // 3. Cookie storage (30 jours d'expiration, survit même si localStorage est vidé)
+                setCookie('bourseSimulator', dataString, 30);
+                setCookie('bourseSimulator_backup', dataString, 30);
+                saveCount += 2;
+                
+                // 4. IndexedDB storage (base de données persistante)
+                saveToIndexedDB(dataToSave);
+                saveCount += 1;
+                
+                // 5. URL Hash storage (méthode de secours)
+                saveToUrlHash(dataToSave);
+                saveCount += 1;
+                
+                // 6. WebSQL fallback (pour anciens navigateurs)
+                saveToWebSQL(dataToSave);
+                saveCount += 1;
+                
+                // 7. Cache API storage
+                saveToCacheAPI(dataToSave);
+                saveCount += 1;
+                
+                console.log('💾 Données ultra-sauvegardées:', {
+                    prix: currentPrice.toFixed(2) + ' DH',
+                    mouvements: moveCount,
+                    taille: Math.round(dataString.length / 1024) + ' KB',
+                    emplacements: saveCount + ' méthodes de stockage'
+                });
+                
+                // Show enhanced save indicator
+                showSaveIndicator(saveCount);
+                
+            } catch (e) {
+                console.error('❌ Erreur de sauvegarde:', e.message);
+                // Emergency fallback - try to save at least somewhere
+                emergencySave(dataToSave);
+            }
+        }
+
+        // Generate unique session ID
+        function getSessionId() {
+            let sessionId = localStorage.getItem('bourseSimulator_sessionId');
+            if (!sessionId) {
+                sessionId = 'TRD-' + Date.now().toString().slice(-6) + '-' + Math.random().toString(36).substr(2, 4).toUpperCase();
+                localStorage.setItem('bourseSimulator_sessionId', sessionId);
+            }
+            return sessionId;
+        }
+
+        // Generate data checksum for integrity verification
+        function generateChecksum() {
+            const data = `${currentPrice}_${moveCount}_${dayHigh}_${dayLow}`;
+            let hash = 0;
+            for (let i = 0; i < data.length; i++) {
+                const char = data.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash; // Convert to 32-bit integer
+            }
+            return hash.toString();
+        }
+
+        // URL Hash storage (survit aux rafraîchissements)
+        function saveToUrlHash(data) {
+            try {
+                const compressedData = btoa(JSON.stringify({
+                    p: data.currentPrice,
+                    m: data.moveCount,
+                    h: data.dayHigh,
+                    l: data.dayLow,
+                    t: Date.now()
+                }));
+                // Store in a way that doesn't interfere with navigation
+                localStorage.setItem('bourseSimulator_urlBackup', compressedData);
+            } catch (e) {
+                console.log('URL Hash storage failed');
+            }
+        }
+
+        // WebSQL fallback storage
+        function saveToWebSQL(data) {
+            try {
+                if (window.openDatabase) {
+                    const db = openDatabase('BourseSimulator', '1.0', 'Bourse Simulator Data', 2 * 1024 * 1024);
+                    db.transaction(function(tx) {
+                        tx.executeSql('CREATE TABLE IF NOT EXISTS gamedata (id unique, data)');
+                        tx.executeSql('INSERT OR REPLACE INTO gamedata (id, data) VALUES (?, ?)', 
+                                    [1, JSON.stringify(data)]);
+                    });
+                }
+            } catch (e) {
+                console.log('WebSQL storage not available');
+            }
+        }
+
+        // Cache API storage
+        function saveToCacheAPI(data) {
+            try {
+                if ('caches' in window) {
+                    caches.open('bourse-simulator-v1').then(cache => {
+                        const response = new Response(JSON.stringify(data));
+                        cache.put('/game-data', response);
+                    });
+                }
+            } catch (e) {
+                console.log('Cache API storage failed');
+            }
+        }
+
+        // Emergency save when all else fails
+        function emergencySave(data) {
+            try {
+                // Try to save to any available storage
+                const emergencyData = JSON.stringify(data);
+                
+                // Try different localStorage keys
+                for (let i = 0; i < 5; i++) {
+                    try {
+                        localStorage.setItem(`bourseSimulator_emergency_${i}`, emergencyData);
+                        break;
+                    } catch (e) {
+                        continue;
+                    }
+                }
+                
+                // Try sessionStorage as last resort
+                sessionStorage.setItem('bourseSimulator_lastResort', emergencyData);
+                
+                console.log('🆘 Sauvegarde d\'urgence effectuée');
+            } catch (e) {
+                console.error('💀 Impossible de sauvegarder les données');
+            }
+        }
+
+        // Cookie helper functions
+        function setCookie(name, value, days) {
+            try {
+                const expires = new Date();
+                expires.setTime(expires.getTime() + (days * 24 * 60 * 60 * 1000));
+                document.cookie = `${name}=${encodeURIComponent(value)};expires=${expires.toUTCString()};path=/;SameSite=Lax`;
+            } catch (e) {
+                console.log('Cookie non disponible');
+            }
+        }
+
+        function getCookie(name) {
+            try {
+                const nameEQ = name + "=";
+                const ca = document.cookie.split(';');
+                for (let i = 0; i < ca.length; i++) {
+                    let c = ca[i];
+                    while (c.charAt(0) === ' ') c = c.substring(1, c.length);
+                    if (c.indexOf(nameEQ) === 0) {
+                        return decodeURIComponent(c.substring(nameEQ.length, c.length));
+                    }
+                }
+            } catch (e) {
+                console.log('Lecture cookie échouée');
+            }
+            return null;
+        }
+
+        // IndexedDB backup system
+        function saveToIndexedDB(data) {
+            try {
+                const request = indexedDB.open('BourseSimulator', 1);
+                
+                request.onupgradeneeded = function(e) {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains('gameData')) {
+                        db.createObjectStore('gameData', { keyPath: 'id' });
+                    }
+                };
+                
+                request.onsuccess = function(e) {
+                    const db = e.target.result;
+                    const transaction = db.transaction(['gameData'], 'readwrite');
+                    const store = transaction.objectStore('gameData');
+                    
+                    store.put({
+                        id: 'currentGame',
+                        data: data,
+                        timestamp: Date.now()
+                    });
+                };
+            } catch (e) {
+                console.log('IndexedDB non disponible');
+            }
+        }
+
+        // Show enhanced save indicator with storage count
+        function showSaveIndicator(saveCount = 1) {
+            const indicator = document.createElement('div');
+            indicator.innerHTML = `💾 Sauvegardé dans ${saveCount} emplacements`;
+            indicator.className = 'fixed top-20 right-4 trading-card text-white px-4 py-2 rounded-lg text-sm z-50 opacity-0 transition-all duration-300 shadow-lg border border-green-500/30';
+            document.body.appendChild(indicator);
+            
+            // Enhanced animation with scale
+            setTimeout(() => {
+                indicator.style.opacity = '1';
+                indicator.style.transform = 'scale(1.05)';
+            }, 100);
+            
+            // Pulse effect for multiple saves
+            if (saveCount > 5) {
+                indicator.style.boxShadow = '0 0 20px rgba(34, 197, 94, 0.6)';
+                indicator.style.animation = 'pulse 1s ease-in-out';
+            }
+            
+            // Scale back and fade out
+            setTimeout(() => {
+                indicator.style.transform = 'scale(1)';
+            }, 500);
+            
+            setTimeout(() => {
+                indicator.style.opacity = '0';
+                indicator.style.transform = 'scale(0.95) translateY(-10px)';
+                setTimeout(() => {
+                    if (document.body.contains(indicator)) {
+                        document.body.removeChild(indicator);
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        // Format price
+        function formatPrice(price) {
+            return `${price.toFixed(2)} DH`;
+        }
+
+        // Calculate Y coordinate from price
+        function priceToY(price) {
+            const priceRange = Math.max(dayHigh - dayLow, 50); // Minimum range of 50
+            const padding = 50;
+            const availableHeight = chartHeight - (padding * 2);
+            
+            return padding + (dayHigh - price) / priceRange * availableHeight;
+        }
+
+        // Move price up or down
+        function movePrice(direction, amount = 1) {
+            const changeAmount = amount * (direction === 'up' ? 1 : -1);
+            currentPrice += changeAmount;
+            moveCount++;
+            
+            // Prevent negative prices
+            if (currentPrice < 1) currentPrice = 1;
+            
+            // Update high/low
+            if (currentPrice > dayHigh) dayHigh = currentPrice;
+            if (currentPrice < dayLow) dayLow = currentPrice;
+            
+            // Add to history
+            const newPoint = {
+                price: currentPrice,
+                y: priceToY(currentPrice),
+                time: Date.now()
+            };
+            
+            priceHistory.push(newPoint);
+            if (priceHistory.length > maxPoints) {
+                priceHistory.shift();
+            }
+            
+            // Update displays with enhanced animation for larger moves
+            updatePriceDisplay(direction, amount);
+            updateChart();
+            updateStats();
+            
+            // Save data automatically
+            saveData();
+        }
+
+        // Update price display with professional styling
+        function updatePriceDisplay(direction, amount = 1) {
+            const priceElement = document.getElementById('currentPrice');
+            const changeElement = document.getElementById('priceChange');
+            const container = document.getElementById('priceContainer');
+            const arrow = document.getElementById('trendArrow');
+            
+            // Update price with enhanced animation for larger moves
+            priceElement.textContent = formatPrice(currentPrice);
+            if (amount > 1) {
+                priceElement.style.transform = 'scale(1.1)';
+                setTimeout(() => {
+                    priceElement.style.transform = 'scale(1)';
+                }, 300);
+            }
+            
+            // Calculate change
+            const totalChange = currentPrice - initialPrice;
+            const changePercent = ((totalChange / initialPrice) * 100);
+            const isPositive = totalChange >= 0;
+            
+            // Update change display with professional styling
+            changeElement.textContent = `${isPositive ? '+' : ''}${formatPrice(Math.abs(totalChange))} (${isPositive ? '+' : ''}${changePercent.toFixed(2)}%)`;
+            changeElement.className = `text-lg mono-font font-bold ${isPositive ? 'text-green-400' : 'text-red-400'}`;
+            
+            // Update arrow with enhanced effects for big moves
+            if (direction === 'up') {
+                if (amount >= 100) {
+                    arrow.textContent = '🚀';
+                    priceElement.style.color = '#22c55e';
+                } else if (amount >= 10) {
+                    arrow.textContent = '📈';
+                    priceElement.style.color = '#16a34a';
+                } else {
+                    arrow.textContent = '⬆️';
+                    priceElement.style.color = '#15803d';
+                }
+            } else if (direction === 'down') {
+                if (amount >= 100) {
+                    arrow.textContent = '💥';
+                    priceElement.style.color = '#ef4444';
+                } else if (amount >= 10) {
+                    arrow.textContent = '📉';
+                    priceElement.style.color = '#dc2626';
+                } else {
+                    arrow.textContent = '⬇️';
+                    priceElement.style.color = '#b91c1c';
+                }
+            }
+            
+            // Enhanced flash effect for larger moves
+            const flashClass = direction === 'up' ? 'price-flash-up' : 'price-flash-down';
+            container.classList.add(flashClass);
+            
+            // Longer animation for bigger moves
+            const animationDuration = amount > 10 ? 1200 : amount > 1 ? 800 : 600;
+            setTimeout(() => {
+                container.classList.remove(flashClass);
+                priceElement.style.color = '#ffffff';
+            }, animationDuration);
+        }
+
+        // Update professional chart
+        function updateChart() {
+            // Recalculate all Y coordinates based on current high/low
+            priceHistory.forEach(point => {
+                point.y = priceToY(point.price);
+            });
+            
+            // Generate path data
+            let pathData = '';
+            let fillData = '';
+            
+            if (priceHistory.length > 0) {
+                const startX = 0;
+                const endX = chartWidth;
+                const step = chartWidth / (priceHistory.length - 1);
+                
+                pathData = `M${startX},${priceHistory[0].y}`;
+                fillData = `M${startX},${priceHistory[0].y}`;
+                
+                for (let i = 1; i < priceHistory.length; i++) {
+                    const x = startX + (i * step);
+                    pathData += ` L${x},${priceHistory[i].y}`;
+                    fillData += ` L${x},${priceHistory[i].y}`;
+                }
+                
+                fillData += ` L${endX},${chartHeight} L${startX},${chartHeight} Z`;
+            }
+            
+            // Update chart elements
+            document.getElementById('chartLine').setAttribute('d', pathData);
+            document.getElementById('chartFill').setAttribute('d', fillData);
+            
+            // Update current price indicator
+            const lastPoint = priceHistory[priceHistory.length - 1];
+            const currentY = lastPoint.y;
+            
+            document.getElementById('currentPricePoint').setAttribute('cy', currentY);
+            document.getElementById('currentPriceLine').setAttribute('y1', currentY);
+            document.getElementById('currentPriceLine').setAttribute('y2', currentY);
+            
+            // Update current price label
+            const priceLabel = document.querySelector('#currentPriceLabel text');
+            const priceLabelBox = document.querySelector('#currentPriceLabel rect');
+            if (priceLabel && priceLabelBox) {
+                priceLabel.textContent = currentPrice.toFixed(2);
+                priceLabelBox.setAttribute('y', currentY - 15);
+                priceLabel.setAttribute('y', currentY + 5);
+            }
+            
+            // Change colors based on trend with enhanced effects
+            const isRising = priceHistory.length > 1 && 
+                            priceHistory[priceHistory.length - 1].price > priceHistory[priceHistory.length - 2].price;
+            
+            // Enhanced color scheme
+            const color = isRising ? '#22c55e' : '#ef4444';
+            const glowColor = isRising ? '#34d399' : '#f87171';
+            const gradient = isRising ? 'url(#greenGradient)' : 'url(#redGradient)';
+            
+            // Update chart elements with enhanced styling
+            const chartLine = document.getElementById('chartLine');
+            chartLine.setAttribute('stroke', color);
+            
+            document.getElementById('currentPricePoint').setAttribute('fill', color);
+            document.getElementById('currentPricePoint').setAttribute('stroke', glowColor);
+            document.getElementById('currentPriceLine').setAttribute('stroke', color);
+            document.getElementById('chartFill').setAttribute('fill', gradient);
+            
+            // Update current price label box color
+            if (priceLabelBox) {
+                priceLabelBox.setAttribute('fill', color);
+            }
+            
+            // Update professional grid and labels
+            updateProfessionalGrid();
+            updateVolumeIndicators();
+        }
+        
+        // Update professional grid and price levels
+        function updateProfessionalGrid() {
+            const levelsContainer = document.getElementById('priceLevels');
+            const labelsContainer = document.getElementById('priceLabels');
+            const majorGridContainer = document.getElementById('majorGridLines');
+            
+            levelsContainer.innerHTML = '';
+            labelsContainer.innerHTML = '';
+            majorGridContainer.innerHTML = '';
+            
+            // Create professional grid with 8 price levels
+            for (let i = 0; i <= 7; i++) {
+                const price = dayLow + (dayHigh - dayLow) * (i / 7);
+                const y = priceToY(price);
+                const isMajorLevel = i % 2 === 0;
+                
+                // Grid line
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', '0');
+                line.setAttribute('y1', y);
+                line.setAttribute('x2', chartWidth);
+                line.setAttribute('y2', y);
+                line.setAttribute('class', isMajorLevel ? 'grid-line-major' : 'grid-line');
+                if (!isMajorLevel) {
+                    line.setAttribute('stroke-dasharray', '2,4');
+                }
+                levelsContainer.appendChild(line);
+                
+                // Price label with professional styling
+                if (isMajorLevel) {
+                    const labelBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    labelBg.setAttribute('x', chartWidth - 70);
+                    labelBg.setAttribute('y', y - 10);
+                    labelBg.setAttribute('width', '65');
+                    labelBg.setAttribute('height', '20');
+                    labelBg.setAttribute('fill', 'rgba(15, 23, 42, 0.8)');
+                    labelBg.setAttribute('rx', '4');
+                    labelsContainer.appendChild(labelBg);
+                    
+                    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    label.setAttribute('x', chartWidth - 37);
+                    label.setAttribute('y', y + 4);
+                    label.setAttribute('class', 'price-label');
+                    label.setAttribute('text-anchor', 'middle');
+                    label.textContent = formatPrice(price);
+                    labelsContainer.appendChild(label);
+                }
+            }
+            
+            // Add time labels
+            updateTimeLabels();
+        }
+        
+        // Update time labels
+        function updateTimeLabels() {
+            const timeLabelsContainer = document.getElementById('timeLabels');
+            timeLabelsContainer.innerHTML = '';
+            
+            const now = new Date();
+            for (let i = 0; i < 6; i++) {
+                const time = new Date(now.getTime() - (5 - i) * 20 * 60 * 1000); // 20 minute intervals
+                const x = (i / 5) * chartWidth;
+                
+                const timeLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                timeLabel.setAttribute('x', x);
+                timeLabel.setAttribute('y', chartHeight - 10);
+                timeLabel.setAttribute('class', 'price-label');
+                timeLabel.setAttribute('text-anchor', 'middle');
+                timeLabel.textContent = time.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+                timeLabelsContainer.appendChild(timeLabel);
+            }
+        }
+        
+        // Update volume indicators
+        function updateVolumeIndicators() {
+            const volumeContainer = document.getElementById('volumeBars');
+            volumeContainer.innerHTML = '';
+            
+            // Create volume bars based on price movements
+            const step = chartWidth / Math.min(priceHistory.length, 20);
+            for (let i = Math.max(0, priceHistory.length - 20); i < priceHistory.length; i++) {
+                const x = (i - Math.max(0, priceHistory.length - 20)) * step;
+                const volume = Math.random() * 50 + 10; // Simulated volume
+                const height = volume * 2;
+                
+                const bar = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                bar.setAttribute('x', x);
+                bar.setAttribute('y', chartHeight - height - 30);
+                bar.setAttribute('width', step * 0.8);
+                bar.setAttribute('height', height);
+                bar.setAttribute('fill', 'rgba(59, 130, 246, 0.3)');
+                bar.setAttribute('rx', '2');
+                volumeContainer.appendChild(bar);
+            }
+        }
+
+        // Update stats with professional formatting
+        function updateStats() {
+            document.getElementById('dayHigh').textContent = formatPrice(dayHigh);
+            document.getElementById('dayLow').textContent = formatPrice(dayLow);
+            document.getElementById('moveCount').textContent = moveCount;
+            
+            // Update session ID display
+            document.getElementById('sessionId').textContent = getSessionId();
+        }
+
+        // Update market time
+        function updateMarketTime() {
+            const now = new Date();
+            document.getElementById('marketTime').textContent = now.toLocaleTimeString('fr-FR');
+        }
+
+        // Professional mouse tracking for tooltip
+        document.getElementById('mainChart').addEventListener('mousemove', function(e) {
+            const rect = this.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const tooltip = document.getElementById('priceTooltip');
+            const crosshairV = document.getElementById('crosshairV');
+            const crosshairH = document.getElementById('crosshairH');
+            
+            // Convert coordinates to chart space
+            const chartX = (x / rect.width) * chartWidth;
+            const chartY = (y / rect.height) * chartHeight;
+            
+            // Convert Y to price
+            const priceRange = Math.max(dayHigh - dayLow, 50);
+            const padding = 50;
+            const availableHeight = chartHeight - (padding * 2);
+            const relativeY = (chartY - padding) / availableHeight;
+            const price = dayHigh - (relativeY * priceRange);
+            
+            // Update crosshair
+            crosshairV.setAttribute('x1', chartX);
+            crosshairV.setAttribute('x2', chartX);
+            crosshairV.setAttribute('opacity', '0.7');
+            
+            crosshairH.setAttribute('y1', chartY);
+            crosshairH.setAttribute('y2', chartY);
+            crosshairH.setAttribute('opacity', '0.7');
+            
+            // Update tooltip with professional styling
+            const time = new Date().toLocaleTimeString('fr-FR');
+            tooltip.innerHTML = `
+                <div class="font-bold mono-font">${formatPrice(price)}</div>
+                <div class="text-xs text-slate-400">${time}</div>
+            `;
+            tooltip.style.left = (e.clientX + 15) + 'px';
+            tooltip.style.top = (e.clientY - 40) + 'px';
+            tooltip.style.opacity = '1';
+        });
+
+        document.getElementById('mainChart').addEventListener('mouseleave', function() {
+            const tooltip = document.getElementById('priceTooltip');
+            const crosshairV = document.getElementById('crosshairV');
+            const crosshairH = document.getElementById('crosshairH');
+            
+            tooltip.style.opacity = '0';
+            crosshairV.setAttribute('opacity', '0');
+            crosshairH.setAttribute('opacity', '0');
+        });
+
+        // Keyboard controls
+        document.addEventListener('keydown', function(e) {
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+                movePrice('up');
+            } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                movePrice('down');
+            }
+        });
+
+        // Save current state to history
+        function saveToHistory() {
+            try {
+                const saveData = {
+                    id: Date.now(),
+                    currentPrice: currentPrice,
+                    initialPrice: initialPrice,
+                    dayHigh: dayHigh,
+                    dayLow: dayLow,
+                    moveCount: moveCount,
+                    priceHistory: priceHistory.slice(),
+                    saveDate: new Date().toISOString(),
+                    saveName: `Session ${new Date().toLocaleString('fr-FR')}`
+                };
+                
+                // Get existing saves
+                let saves = JSON.parse(localStorage.getItem('bourseSimulatorSaves') || '[]');
+                
+                // Add new save at the beginning
+                saves.unshift(saveData);
+                
+                // Keep only last 10 saves
+                if (saves.length > 10) {
+                    saves = saves.slice(0, 10);
+                }
+                
+                // Save to localStorage
+                localStorage.setItem('bourseSimulatorSaves', JSON.stringify(saves));
+                
+                showNotification('💾 Session sauvegardée avec succès !', 'success');
+                
+            } catch (error) {
+                console.error('Erreur sauvegarde:', error);
+                showNotification('❌ Erreur lors de la sauvegarde', 'error');
+            }
+        }
+
+        // Show save history modal
+        function showSaveHistory() {
+            const modal = document.getElementById('saveHistoryModal');
+            const listContainer = document.getElementById('saveHistoryList');
+            const noSavesMessage = document.getElementById('noSavesMessage');
+            
+            try {
+                const saves = JSON.parse(localStorage.getItem('bourseSimulatorSaves') || '[]');
+                
+                if (saves.length === 0) {
+                    listContainer.innerHTML = '';
+                    noSavesMessage.classList.remove('hidden');
+                } else {
+                    noSavesMessage.classList.add('hidden');
+                    listContainer.innerHTML = saves.map(save => `
+                        <div class="trading-card rounded-lg p-4 border border-slate-700/50">
+                            <div class="flex justify-between items-start mb-3">
+                                <div>
+                                    <h3 class="font-bold text-white">${save.saveName}</h3>
+                                    <p class="text-sm text-slate-400">${new Date(save.saveDate).toLocaleString('fr-FR')}</p>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button onclick="loadSave(${save.id})" 
+                                            class="professional-button text-white font-medium py-1 px-3 rounded text-xs transition-all duration-200">
+                                        📂 Charger
+                                    </button>
+                                    <button onclick="continueSave(${save.id})" 
+                                            class="bg-green-600 hover:bg-green-700 text-white font-medium py-1 px-3 rounded text-xs transition-all duration-200">
+                                        ▶️ Continuer
+                                    </button>
+                                    <button onclick="deleteSave(${save.id})" 
+                                            class="bg-red-600 hover:bg-red-700 text-white font-medium py-1 px-3 rounded text-xs transition-all duration-200">
+                                        🗑️
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4 text-sm">
+                                <div class="trading-card rounded p-2">
+                                    <span class="text-slate-400">Prix:</span>
+                                    <span class="text-white font-bold mono-font">${save.currentPrice.toFixed(2)} DH</span>
+                                </div>
+                                <div class="trading-card rounded p-2">
+                                    <span class="text-slate-400">Trades:</span>
+                                    <span class="text-blue-400 font-bold mono-font">${save.moveCount}</span>
+                                </div>
+                                <div class="trading-card rounded p-2">
+                                    <span class="text-slate-400">Plus haut:</span>
+                                    <span class="text-green-400 font-bold mono-font">${save.dayHigh.toFixed(2)} DH</span>
+                                </div>
+                                <div class="trading-card rounded p-2">
+                                    <span class="text-slate-400">Plus bas:</span>
+                                    <span class="text-red-400 font-bold mono-font">${save.dayLow.toFixed(2)} DH</span>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+                
+                modal.classList.remove('hidden');
+                
+            } catch (error) {
+                console.error('Erreur affichage historique:', error);
+                showNotification('❌ Erreur lors du chargement de l\'historique', 'error');
+            }
+        }
+
+        // Close save history modal
+        function closeSaveHistory() {
+            document.getElementById('saveHistoryModal').classList.add('hidden');
+        }
+
+        // Load a specific save
+        function loadSave(saveId) {
+            try {
+                const saves = JSON.parse(localStorage.getItem('bourseSimulatorSaves') || '[]');
+                const save = saves.find(s => s.id === saveId);
+                
+                if (!save) {
+                    showNotification('❌ Session introuvable', 'error');
+                    return;
+                }
+                
+                if (confirm('⚠️ Voulez-vous vraiment charger cette session ? Cela remplacera votre session actuelle.')) {
+                    // Load save data
+                    currentPrice = save.currentPrice;
+                    initialPrice = save.initialPrice;
+                    dayHigh = save.dayHigh;
+                    dayLow = save.dayLow;
+                    moveCount = save.moveCount;
+                    priceHistory = save.priceHistory.slice();
+                    
+                    // Update all displays
+                    updatePriceDisplay();
+                    updateChart();
+                    updateStats();
+                    
+                    // Save loaded data as current session
+                    saveData();
+                    
+                    // Close modal
+                    closeSaveHistory();
+                    
+                    showNotification('✅ Session chargée avec succès !', 'success');
+                }
+                
+            } catch (error) {
+                console.error('Erreur chargement:', error);
+                showNotification('❌ Erreur lors du chargement', 'error');
+            }
+        }
+
+        // Continue from a specific save (load and close modal automatically)
+        function continueSave(saveId) {
+            try {
+                const saves = JSON.parse(localStorage.getItem('bourseSimulatorSaves') || '[]');
+                const save = saves.find(s => s.id === saveId);
+                
+                if (!save) {
+                    showNotification('❌ Session introuvable', 'error');
+                    return;
+                }
+                
+                // Load save data directly without confirmation
+                currentPrice = save.currentPrice;
+                initialPrice = save.initialPrice;
+                dayHigh = save.dayHigh;
+                dayLow = save.dayLow;
+                moveCount = save.moveCount;
+                priceHistory = save.priceHistory.slice();
+                
+                // Update all displays
+                updatePriceDisplay();
+                updateChart();
+                updateStats();
+                
+                // Save loaded data as current session
+                saveData();
+                
+                // Close modal automatically
+                closeSaveHistory();
+                
+                showNotification('▶️ Session reprise avec succès !', 'success');
+                
+            } catch (error) {
+                console.error('Erreur continuation:', error);
+                showNotification('❌ Erreur lors de la reprise', 'error');
+            }
+        }
+
+        // Delete a specific save
+        function deleteSave(saveId) {
+            try {
+                if (confirm('Êtes-vous sûr de vouloir supprimer cette session ?')) {
+                    let saves = JSON.parse(localStorage.getItem('bourseSimulatorSaves') || '[]');
+                    saves = saves.filter(s => s.id !== saveId);
+                    localStorage.setItem('bourseSimulatorSaves', JSON.stringify(saves));
+                    
+                    // Refresh the display
+                    showSaveHistory();
+                    
+                    showNotification('🗑️ Session supprimée', 'success');
+                }
+            } catch (error) {
+                console.error('Erreur suppression:', error);
+                showNotification('❌ Erreur lors de la suppression', 'error');
+            }
+        }
+
+        // Clear all saves
+        function clearAllSaves() {
+            if (confirm('⚠️ Êtes-vous sûr de vouloir supprimer TOUTES les sessions ? Cette action est irréversible.')) {
+                try {
+                    localStorage.removeItem('bourseSimulatorSaves');
+                    showSaveHistory(); // Refresh display
+                    showNotification('🗑️ Toutes les sessions supprimées', 'success');
+                } catch (error) {
+                    console.error('Erreur suppression totale:', error);
+                    showNotification('❌ Erreur lors de la suppression', 'error');
+                }
+            }
+        }
+
+        // Show notification with professional styling
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.innerHTML = message;
+            
+            const bgClass = type === 'success' ? 'border-green-500/30' : 
+                           type === 'error' ? 'border-red-500/30' : 'border-blue-500/30';
+            
+            notification.className = `fixed top-20 left-1/2 transform -translate-x-1/2 trading-card text-white px-6 py-3 rounded-lg text-sm z-50 opacity-0 transition-all duration-300 shadow-lg border ${bgClass}`;
+            document.body.appendChild(notification);
+            
+            // Animate in
+            setTimeout(() => {
+                notification.style.opacity = '1';
+                notification.style.transform = 'translate(-50%, 0)';
+            }, 100);
+            
+            // Animate out and remove
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transform = 'translate(-50%, -20px)';
+                setTimeout(() => {
+                    if (document.body.contains(notification)) {
+                        document.body.removeChild(notification);
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        // Reset all data to 200 DH
+        function resetData() {
+            if (confirm('Êtes-vous sûr de vouloir remettre à zéro toutes les données ? Le prix reviendra à 200.00 DH.')) {
+                // Reset all variables to initial values (200 DH)
+                currentPrice = 200.00;
+                initialPrice = 200.00;
+                dayHigh = 200.00;
+                dayLow = 200.00;
+                moveCount = 0;
+                priceHistory = [];
+                
+                // Reinitialize history with flat line at 200 DH
+                for (let i = 0; i < maxPoints; i++) {
+                    priceHistory.push({
+                        price: 200.00,
+                        y: 300,
+                        time: Date.now() - (maxPoints - i) * 1000
+                    });
+                }
+                
+                // Update all displays
+                document.getElementById('currentPrice').textContent = '200.00 DH';
+                document.getElementById('currentPrice').style.color = '#ffffff';
+                document.getElementById('priceChange').textContent = '+0.00 DH (0.00%)';
+                document.getElementById('priceChange').className = 'text-lg mono-font font-bold text-slate-400';
+                document.getElementById('trendArrow').textContent = '📊';
+                document.getElementById('dayHigh').textContent = '200.00 DH';
+                document.getElementById('dayLow').textContent = '200.00 DH';
+                document.getElementById('moveCount').textContent = '0';
+                
+                // Reset chart to flat line
+                document.getElementById('chartLine').setAttribute('d', 'M0,300 L1200,300');
+                document.getElementById('chartFill').setAttribute('d', 'M0,300 L1200,300 L1200,600 L0,600 Z');
+                document.getElementById('chartLine').setAttribute('stroke', '#3b82f6');
+                document.getElementById('currentPricePoint').setAttribute('cy', '300');
+                document.getElementById('currentPricePoint').setAttribute('fill', '#3b82f6');
+                document.getElementById('currentPriceLine').setAttribute('y1', '300');
+                document.getElementById('currentPriceLine').setAttribute('y2', '300');
+                document.getElementById('currentPriceLine').setAttribute('stroke', '#3b82f6');
+                document.getElementById('chartFill').setAttribute('fill', 'url(#priceGradient)');
+                
+                // Update current price label
+                const priceLabel = document.querySelector('#currentPriceLabel text');
+                const priceLabelBox = document.querySelector('#currentPriceLabel rect');
+                if (priceLabel && priceLabelBox) {
+                    priceLabel.textContent = '200.00';
+                    priceLabelBox.setAttribute('y', '285');
+                    priceLabelBox.setAttribute('fill', '#3b82f6');
+                    priceLabel.setAttribute('y', '305');
+                }
+                
+                // Update professional grid for reset state
+                updateProfessionalGrid();
+                
+                // Save reset data
+                saveData();
+                
+                showNotification('🔄 Données remises à zéro ! Prix de retour à 200.00 DH', 'success');
+            }
+        }
+
+        // PWA Installation
+        let deferredPrompt;
+        
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            showInstallButton();
+        });
+
+        function showInstallButton() {
+            const installBtn = document.createElement('button');
+            installBtn.innerHTML = '📱 Installer l\'App';
+            installBtn.className = 'fixed top-4 right-4 professional-button text-white font-bold py-2 px-4 rounded-lg text-sm z-50 transition-all duration-200 active:scale-95';
+            installBtn.onclick = installApp;
+            document.body.appendChild(installBtn);
+        }
+
+        function installApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((result) => {
+                    if (result.outcome === 'accepted') {
+                        console.log('App installée');
+                    }
+                    deferredPrompt = null;
+                });
+            }
+        }
+
+        // Touch gestures for mobile
+        let touchStartY = 0;
+        let touchEndY = 0;
+
+        document.addEventListener('touchstart', function(e) {
+            touchStartY = e.changedTouches[0].screenY;
+        });
+
+        document.addEventListener('touchend', function(e) {
+            touchEndY = e.changedTouches[0].screenY;
+            handleSwipe();
+        });
+
+        function handleSwipe() {
+            const swipeThreshold = 50;
+            const diff = touchStartY - touchEndY;
+            
+            if (Math.abs(diff) > swipeThreshold) {
+                if (diff > 0) {
+                    // Swipe up - price goes up
+                    movePrice('up');
+                } else {
+                    // Swipe down - price goes down
+                    movePrice('down');
+                }
+            }
+        }
+
+        // Haptic feedback for mobile
+        function vibrate() {
+            if (navigator.vibrate) {
+                navigator.vibrate(50);
+            }
+        }
+
+        // Add vibration to price movements
+        const originalMovePrice = movePrice;
+        movePrice = function(direction, amount = 1) {
+            vibrate();
+            originalMovePrice(direction, amount);
+        };
+
+        // Ultra-persistent auto-save system
+        function startAutoSave() {
+            // Immediate save on any price change
+            const originalMovePrice = window.movePrice;
+            window.movePrice = function(direction, amount = 1) {
+                originalMovePrice(direction, amount);
+                // Save immediately after each move
+                setTimeout(() => saveData(), 100);
+            };
+            
+            // Frequent auto-save (every 10 seconds if there's activity)
+            setInterval(() => {
+                if (moveCount > 0) {
+                    saveData();
+                }
+            }, 10000);
+            
+            // Save on page visibility change (when user switches tabs or minimizes)
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    console.log('📱 Page cachée - sauvegarde d\'urgence');
+                    saveData();
+                }
+            });
+            
+            // Save before page unload (when closing tab/browser)
+            window.addEventListener('beforeunload', (e) => {
+                console.log('🚪 Fermeture détectée - sauvegarde finale');
+                saveData();
+                // Force synchronous save for critical data
+                try {
+                    const criticalData = {
+                        currentPrice: currentPrice,
+                        moveCount: moveCount,
+                        dayHigh: dayHigh,
+                        dayLow: dayLow,
+                        timestamp: Date.now()
+                    };
+                    localStorage.setItem('bourseSimulator_critical', JSON.stringify(criticalData));
+                } catch (e) {
+                    console.log('Sauvegarde critique échouée');
+                }
+            });
+            
+            // Save when page regains focus
+            window.addEventListener('focus', () => {
+                console.log('👁️ Page active - vérification des données');
+                saveData();
+            });
+            
+            // Save on browser/tab close (pagehide event)
+            window.addEventListener('pagehide', () => {
+                console.log('📄 Page masquée - sauvegarde de sécurité');
+                saveData();
+            });
+            
+            // Save on network status change
+            window.addEventListener('online', () => {
+                console.log('🌐 Connexion rétablie - sauvegarde de synchronisation');
+                saveData();
+            });
+            
+            window.addEventListener('offline', () => {
+                console.log('📡 Hors ligne - sauvegarde locale renforcée');
+                saveData();
+            });
+            
+            // Save on device orientation change (mobile)
+            window.addEventListener('orientationchange', () => {
+                setTimeout(() => {
+                    console.log('📱 Orientation changée - sauvegarde mobile');
+                    saveData();
+                }, 500);
+            });
+            
+            // Save on window resize (potential device change)
+            let resizeTimeout;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimeout);
+                resizeTimeout = setTimeout(() => {
+                    console.log('📏 Redimensionnement - sauvegarde adaptative');
+                    saveData();
+                }, 1000);
+            });
+            
+            // Heartbeat save (every 2 minutes regardless of activity)
+            setInterval(() => {
+                console.log('💓 Sauvegarde heartbeat');
+                saveData();
+            }, 120000);
+            
+            // Emergency save on error
+            window.addEventListener('error', () => {
+                console.log('❌ Erreur détectée - sauvegarde d\'urgence');
+                saveData();
+            });
+            
+            // Save on storage events (other tabs/windows)
+            window.addEventListener('storage', (e) => {
+                if (e.key && e.key.includes('bourseSimulator')) {
+                    console.log('🔄 Changement de stockage détecté - synchronisation');
+                    // Don't reload immediately, just save current state
+                    setTimeout(() => saveData(), 1000);
+                }
+            });
+            
+            console.log('🛡️ Système de sauvegarde ultra-persistant activé');
+        }
+
+        // Initialize Professional Trading System
+        console.log('🚀 Initialisation de la plateforme de trading...');
+        
+        // Check login status first
+        if (checkLoginStatus()) {
+            // User is logged in, initialize the app
+            const dataLoaded = loadSavedData();
+            updatePriceDisplay();
+            updateChart();
+            updateStats();
+            startAutoSave();
+            
+            // Start market time updates
+            setInterval(updateMarketTime, 1000);
+            updateMarketTime();
+            
+            if (dataLoaded) {
+                console.log('✅ Session restaurée avec succès !');
+            } else {
+                console.log('🆕 Nouvelle session créée - Prix initial: 200.00 DH');
+            }
+        } else {
+            // User needs to login first
+            console.log('🔐 Authentification requise');
+        }
+
+        // Service Worker Registration for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('data:text/javascript;base64,c2VsZi5hZGRFdmVudExpc3RlbmVyKCdpbnN0YWxsJywgZnVuY3Rpb24oZXZlbnQpIHsKICBjb25zb2xlLmxvZygnU2VydmljZSBXb3JrZXIgaW5zdGFsbGVkJyk7Cn0pOwoKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdmZXRjaCcsIGZ1bmN0aW9uKGV2ZW50KSB7CiAgZXZlbnQucmVzcG9uZFdpdGgoZmV0Y2goZXZlbnQucmVxdWVzdCkpOwp9KTs=')
+                .then(function(registration) {
+                    console.log('Service Worker enregistré');
+                }).catch(function(error) {
+                    console.log('Erreur Service Worker:', error);
+                });
+            });
+        }
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'979d8a54f15621d4',t:'MTc1Njk4OTQ2OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
